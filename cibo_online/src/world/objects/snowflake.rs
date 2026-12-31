@@ -62,7 +62,7 @@ impl Renderable for Snowflake {
 }
 
 impl Object for Snowflake {
-    fn as_sprite(&mut self) -> Sprite {
+    fn as_sprite(&mut self) -> Sprite<'_> {
         Sprite::Object(self)
     }
 

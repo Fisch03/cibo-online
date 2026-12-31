@@ -6,6 +6,9 @@ pub use message_board::MessageBoard;
 mod easel;
 pub use easel::Easel;
 
+mod statue;
+pub use statue::Statue;
+
 pub mod beach_ball;
 pub use beach_ball::BeachBall;
 

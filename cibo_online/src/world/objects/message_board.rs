@@ -2,7 +2,7 @@ use crate::{assets, Object, ObjectProperties, RectExt, RenderContext, Renderable
 use alloc::boxed::Box;
 use monos_gfx::{
     font::{self, Font},
-    input::Key,
+    input::{Key, KeyCode},
     text::{Origin, TextWrap},
     ui::{widgets, Direction, MarginMode, UIFrame},
     Color, Position, Rect,
@@ -51,7 +51,7 @@ impl Renderable for MessageBoard {
         ctx.fb.draw_img(&assets().message_board, screen_pos);
 
         if self.hitbox().unwrap().interactable(ctx.player_pos) {
-            if ctx.input.key_pressed(Key::Unicode('e')) {
+            if ctx.input.keyboard.pressed(KeyCode::E) {
                 self.opened = !self.opened;
                 if self.opened {
                     self.properties.override_z = Some(ZOrder::new_ui(0));
@@ -120,7 +120,7 @@ impl Renderable for MessageBoard {
 }
 
 impl Object for MessageBoard {
-    fn as_sprite(&mut self) -> Sprite {
+    fn as_sprite(&mut self) -> Sprite<'_> {
         Sprite::Object(self)
     }
 

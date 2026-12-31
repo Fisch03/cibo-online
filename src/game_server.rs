@@ -104,7 +104,7 @@ pub async fn run(mut admin_rx: mpsc::Receiver<AdminAction>) {
             GAME_STATE
                 .lock()
                 .unwrap()
-                .tick(cibo_online::SERVER_TICK_RATE as u64);
+                .tick(cibo_online::SERVER_TICK_RATE);
         }
     });
 
@@ -193,11 +193,13 @@ async fn ws_handler(
         }
 
         let mut connected_ips = CONNECTED_IPS.lock().unwrap();
-        if connected_ips.insert(ip, client_id).is_some() {
-            return Response::builder()
-                .status(StatusCode::FORBIDDEN)
-                .body("only one connection per IP allowed".into())
-                .unwrap();
+        if let Some(existing_client_id) = connected_ips.insert(ip, client_id) {
+            info!(
+                "removing existing client with id {}",
+                existing_client_id.as_u32()
+            );
+
+            GAME_STATE.lock().unwrap().remove_client(existing_client_id);
         }
 
         Some(ip)
@@ -241,7 +243,14 @@ async fn handle_client(
 
     GAME_STATE.lock().unwrap().remove_client(client_id);
     if let Some(remote_client_ip) = remote_client_ip {
-        CONNECTED_IPS.lock().unwrap().remove(&remote_client_ip);
+        let mut connected_ips = CONNECTED_IPS.lock().unwrap();
+
+        let current_client_id = connected_ips.get(&remote_client_ip);
+        if matches!(current_client_id, Some(id) if *id == client_id) {
+            connected_ips.remove(&remote_client_ip);
+        } else {
+            // a new client has replaced this one, dont remove the IP
+        }
     }
 }
 
@@ -363,6 +372,9 @@ async fn handle_client_inner(
     let send_task = tokio::spawn(
         async move {
             while let Some(server_msg) = client_rx.recv().await {
+                let should_disconnect =
+                    matches!(server_msg, ServerMessage::ClientLeft(id) if id == client_id);
+
                 let server_msg_bytes = match server_msg.to_bytes() {
                     Ok(bytes) => bytes,
                     Err(e) => {
@@ -376,6 +388,10 @@ async fn handle_client_inner(
                     Err(_) => {
                         break;
                     }
+                }
+
+                if should_disconnect {
+                    break;
                 }
             }
         }

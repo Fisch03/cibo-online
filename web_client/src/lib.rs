@@ -1,4 +1,8 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
 use cibo_online::{
     client::{ClientGameState, ClientMessage},
@@ -6,7 +10,7 @@ use cibo_online::{
 };
 use monos_gfx::{
     image::SliceReader,
-    input::{Input, Key, KeyEvent, KeyState, RawKey},
+    input::{Input, Key, KeyCode, KeyEvent, KeyState},
     text::font,
     ui::{self, widgets::Textbox, UIFrame},
     Color, Dimension, Framebuffer, FramebufferFormat, Image, Position, Rect,
@@ -50,35 +54,99 @@ struct LocalState {
     game_state: Rc<RefCell<Option<ClientGameState>>>,
 
     input: Rc<RefCell<Input>>,
+    shift_state: Rc<AtomicBool>,
     ui_frame: UIFrame,
     name_input: String,
     game_logo: Image,
 }
 
-fn js_key_to_key(key: &str) -> Option<(Key, bool)> {
-    let key = match key {
-        "ArrowUp" => Some(Key::RawKey(RawKey::ArrowUp)),
-        "ArrowDown" => Some(Key::RawKey(RawKey::ArrowDown)),
-        "ArrowLeft" => Some(Key::RawKey(RawKey::ArrowLeft)),
-        "ArrowRight" => Some(Key::RawKey(RawKey::ArrowRight)),
-        "Backspace" => Some(Key::RawKey(RawKey::Backspace)),
-        "Escape" => Some(Key::RawKey(RawKey::Escape)),
-        "Enter" => Some(Key::RawKey(RawKey::Return)),
-        "Tab" => Some(Key::RawKey(RawKey::Tab)),
-        "F1" => Some(Key::RawKey(RawKey::F1)),
-        other if other.len() == 1 => {
-            let char = other.chars().next().unwrap();
-            Some(Key::Unicode(char))
+fn js_key_to_key(key: &str, down: bool, shift_state: &AtomicBool) -> Option<(Key, bool)> {
+    let key_code = match key {
+        "ArrowUp" => Some(KeyCode::ArrowUp),
+        "ArrowDown" => Some(KeyCode::ArrowDown),
+        "ArrowLeft" => Some(KeyCode::ArrowLeft),
+        "ArrowRight" => Some(KeyCode::ArrowRight),
+        "Backspace" => Some(KeyCode::Backspace),
+        "Escape" => Some(KeyCode::Escape),
+        "Enter" => Some(KeyCode::Return),
+        "Tab" => Some(KeyCode::Tab),
+        "F1" => Some(KeyCode::F1),
+
+        "KeyA" => Some(KeyCode::A),
+        "KeyB" => Some(KeyCode::B),
+        "KeyC" => Some(KeyCode::C),
+        "KeyD" => Some(KeyCode::D),
+        "KeyE" => Some(KeyCode::E),
+        "KeyF" => Some(KeyCode::F),
+        "KeyG" => Some(KeyCode::G),
+        "KeyH" => Some(KeyCode::H),
+        "KeyI" => Some(KeyCode::I),
+        "KeyJ" => Some(KeyCode::J),
+        "KeyK" => Some(KeyCode::K),
+        "KeyL" => Some(KeyCode::L),
+        "KeyM" => Some(KeyCode::M),
+        "KeyN" => Some(KeyCode::N),
+        "KeyO" => Some(KeyCode::O),
+        "KeyP" => Some(KeyCode::P),
+        "KeyQ" => Some(KeyCode::Q),
+        "KeyR" => Some(KeyCode::R),
+        "KeyS" => Some(KeyCode::S),
+        "KeyT" => Some(KeyCode::T),
+        "KeyU" => Some(KeyCode::U),
+        "KeyV" => Some(KeyCode::V),
+        "KeyW" => Some(KeyCode::W),
+        "KeyX" => Some(KeyCode::X),
+        "KeyY" => Some(KeyCode::Y),
+        "KeyZ" => Some(KeyCode::Z),
+
+        "Digit0" | "Numpad0" => Some(KeyCode::Key0),
+        "Digit1" | "Numpad1" => Some(KeyCode::Key1),
+        "Digit2" | "Numpad2" => Some(KeyCode::Key2),
+        "Digit3" | "Numpad3" => Some(KeyCode::Key3),
+        "Digit4" | "Numpad4" => Some(KeyCode::Key4),
+        "Digit5" | "Numpad5" => Some(KeyCode::Key5),
+        "Digit6" | "Numpad6" => Some(KeyCode::Key6),
+        "Digit7" | "Numpad7" => Some(KeyCode::Key7),
+        "Digit8" | "Numpad8" => Some(KeyCode::Key8),
+        "Digit9" | "Numpad9" => Some(KeyCode::Key9),
+
+        "Space" => Some(KeyCode::Spacebar),
+
+        "Comma" => Some(KeyCode::OemComma),
+        "Period" => Some(KeyCode::OemPeriod),
+        "Semicolon" => Some(KeyCode::Oem1),
+        "Slash" => Some(KeyCode::Oem2),
+        "Quote" => Some(KeyCode::Oem3),
+        "BracketLeft" => Some(KeyCode::Oem4),
+        "BracketRight" => Some(KeyCode::Oem6),
+        "Minus" => Some(KeyCode::OemMinus),
+        "Equal" => Some(KeyCode::OemPlus),
+
+        "ShiftLeft" | "ShiftRight" => {
+            shift_state.store(down, Ordering::Relaxed);
+            None
         }
-        _ => None,
+
+        _ => {
+            console_log!("Unknown key: {}", key);
+            None
+        }
     };
 
-    let prevent_default = match key {
-        Some(Key::RawKey(_)) => true,
-        _ => false,
-    };
+    let key = key_code.map(|key| {
+        Key::new(
+            key,
+            shift_state.load(Ordering::Relaxed),
+            false,
+            false,
+            false,
+        )
+    });
 
-    key.map(|key| (key, prevent_default))
+    key.map(|key| {
+        let prevent_default = key.as_char().is_none();
+        (key, prevent_default)
+    })
 }
 
 #[wasm_bindgen]
@@ -120,6 +188,7 @@ impl Game {
             game_state: Rc::new(RefCell::new(None)),
             ui_frame: UIFrame::new(ui::Direction::TopToBottom),
             input: Rc::new(RefCell::new(Input::default())),
+            shift_state: Rc::new(AtomicBool::new(false)),
             name_input: String::new(),
             game_logo: Image::from_ppm(&SliceReader::new(include_bytes!("../../assets/logo.ppm",)))
                 .expect("Failed to load logo"),
@@ -127,9 +196,10 @@ impl Game {
 
         // register input handlers
         let input = local_state.input.clone();
+        let shift_state = local_state.shift_state.clone();
         let on_keydown = Closure::<dyn FnMut(_)>::new(move |e: web_sys::KeyboardEvent| {
-            if let Some((key, prevent_default)) = js_key_to_key(&e.key()) {
-                input.borrow_mut().keyboard.push_back(KeyEvent {
+            if let Some((key, prevent_default)) = js_key_to_key(&e.code(), true, &shift_state) {
+                input.borrow_mut().keyboard.keys.push(KeyEvent {
                     key,
                     state: KeyState::Down,
                 });
@@ -145,9 +215,10 @@ impl Game {
         on_keydown.forget();
 
         let input = local_state.input.clone();
+        let shift_state = local_state.shift_state.clone();
         let on_keyup = Closure::<dyn FnMut(_)>::new(move |e: web_sys::KeyboardEvent| {
-            if let Some((key, prevent_default)) = js_key_to_key(&e.key()) {
-                input.borrow_mut().keyboard.push_back(KeyEvent {
+            if let Some((key, prevent_default)) = js_key_to_key(&e.code(), false, &shift_state) {
+                input.borrow_mut().keyboard.keys.push(KeyEvent {
                     key,
                     state: KeyState::Up,
                 });
@@ -192,7 +263,9 @@ impl Game {
         on_message.forget();
 
         let on_error = Closure::<dyn FnMut(_)>::new(move |e: ErrorEvent| {
-            alert("connection to server failed. please reload the page to try again.\n if this error keeps persisting, you might have already joined under this ip or you might be banned.");
+            alert(
+                "connection to server failed. please reload the page to try again.\n if this error keeps persisting, you might have already joined under this ip or you might be banned.",
+            );
             console_log!("connection error: {:?}", e.error());
             web_sys::window().unwrap().location().reload().unwrap();
         });

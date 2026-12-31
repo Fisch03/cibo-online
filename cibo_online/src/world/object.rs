@@ -26,7 +26,7 @@ where
     #[allow(unused_variables)]
     fn tick(&mut self, delta_ms: u64, collision_tester: CollisionTester) {}
 
-    fn as_sprite(&mut self) -> Sprite;
+    fn as_sprite(&mut self) -> Sprite<'_>;
 
     fn properties(&self) -> &ObjectProperties;
 
@@ -77,7 +77,7 @@ pub struct CollisionTester<'a> {
 impl CollisionTester<'_> {
     pub fn new(
         test_fn: &mut dyn FnMut(&mut dyn Object) -> Option<CollisionInfo>,
-    ) -> CollisionTester {
+    ) -> CollisionTester<'_> {
         CollisionTester { test_fn }
     }
 

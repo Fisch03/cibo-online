@@ -79,7 +79,7 @@ impl Renderable for BeachBall {
 }
 
 impl Object for BeachBall {
-    fn as_sprite(&mut self) -> Sprite {
+    fn as_sprite(&mut self) -> Sprite<'_> {
         Sprite::Object(self)
     }
 

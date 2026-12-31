@@ -73,15 +73,16 @@ pub(crate) struct WorldLocalState {
 
 impl WorldLocalState {
     pub fn new(own_id: ClientId, special_events: SpecialEventState) -> Self {
-        //use objects::*;
+        use objects::*;
         let objects = vec![
-            /*
-            MessageBoard::new(Position::new(
-                assets().message_board.dimensions().width as i64 / 2,
-                -(assets().message_board.dimensions().height as i64),
-            )),
-            Easel::new(Position::new(100, 0)),
-            */
+            // MessageBoard::new(Position::new(
+            //     -(assets().message_board.dimensions().width as i64 / 2),
+            //     -(assets().message_board.dimensions().height as i64),
+            // )),
+            // Easel::new(Position::new(100, 0)),
+            // Statue::new(Position::new(-90, 0)),
+            // Statue::new(Position::new(90, 0)),
+            Statue::new(Position::new(0, 0)),
         ];
 
         let mut state = WorldLocalState {

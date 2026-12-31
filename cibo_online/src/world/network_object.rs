@@ -109,7 +109,7 @@ impl BoxedNetworkObject {
         self.id
     }
 
-    pub fn as_sprite(&mut self) -> Sprite {
+    pub fn as_sprite(&mut self) -> Sprite<'_> {
         self.object.as_sprite()
     }
 

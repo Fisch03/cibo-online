@@ -4,7 +4,7 @@ use crate::{assets, Object, ObjectProperties, RectExt, RenderContext, Renderable
 use alloc::{boxed::Box, vec, vec::Vec};
 use monos_gfx::{
     font,
-    input::Key,
+    input::KeyCode,
     ui::{Direction, MarginMode, UIContext, UIElement, UIFrame, UIResult},
     Color, Dimension, Framebuffer, FramebufferFormat, Position, Rect,
 };
@@ -49,7 +49,7 @@ impl Renderable for Easel {
         ctx.fb.draw_img(&assets().easel, screen_pos);
 
         if self.hitbox().unwrap().interactable(ctx.player_pos) {
-            if ctx.input.key_pressed(Key::Unicode('e')) {
+            if ctx.input.keyboard.pressed(KeyCode::E) {
                 self.opened = !self.opened;
                 if self.opened {
                     self.properties.override_z = Some(ZOrder::new_ui(0));
@@ -84,7 +84,7 @@ impl Renderable for Easel {
 }
 
 impl Object for Easel {
-    fn as_sprite(&mut self) -> Sprite {
+    fn as_sprite(&mut self) -> Sprite<'_> {
         Sprite::Object(self)
     }
 
@@ -597,16 +597,18 @@ impl UIElement for PaletteToolWidget {
         let result = context.alloc_space(img.dimensions());
         let pos = result.rect.min + Position::new(0, -self.offset);
 
-        context.fb.draw_img(img, pos);
+        if let Some(fb) = &mut context.fb {
+            fb.draw_img(img, pos);
 
-        match self.tool {
-            PaletteTool::Brush => (),
-            PaletteTool::PaintTube(color) => {
-                let mut fill = assets().paint_tube_mask.clone();
-                fill.set_opaque_color(color);
-                context.fb.draw_img(&fill, pos);
+            match self.tool {
+                PaletteTool::Brush => (),
+                PaletteTool::PaintTube(color) => {
+                    let mut fill = assets().paint_tube_mask.clone();
+                    fill.set_opaque_color(color);
+                    fb.draw_img(&fill, pos);
+                }
+                PaletteTool::Smudge => (),
             }
-            PaletteTool::Smudge => (),
         }
 
         result

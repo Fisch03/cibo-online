@@ -1,4 +1,4 @@
-FROM rustlang/rust:nightly-slim AS rust
+FROM rustlang/rust:nightly-bookworm-slim AS rust
 
 ENV SQLX_OFFLINE=true
 ENV SKIP_CLIENT_BUILD=true

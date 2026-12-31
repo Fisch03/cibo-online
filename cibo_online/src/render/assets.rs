@@ -33,6 +33,9 @@ pub struct Assets {
     pub message_board: Image,
     pub message_board_bg: Image,
 
+    pub statue: Image,
+    pub statue_shadow: Image,
+
     pub easel: Image,
     pub palette: Image,
     pub palette_mask: Image,
@@ -100,6 +103,9 @@ impl Assets {
                     (1, include_ppm!("tile_snow_grass2.ppm")),
                 ]),
             ],
+
+            statue: include_ppm!("statue.ppm"),
+            statue_shadow: include_ppm!("statue_shadow.ppm"),
 
             message_board: include_ppm!("msgboard.ppm"),
             message_board_bg: include_ppm!("msgboard_bg.ppm"),

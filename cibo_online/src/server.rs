@@ -57,10 +57,7 @@ impl<T> ServerGameState<T> {
         self.client_mapping.retain(|(id, _)| *id != client_id);
         self.world.clients.retain(|c| c.id() != client_id);
 
-        self.notify_clients(
-            ServerMessage::ClientLeft(client_id),
-            NotifyTarget::AllExcept(client_id),
-        );
+        self.notify_clients(ServerMessage::ClientLeft(client_id), NotifyTarget::All);
     }
 
     pub fn tick(&mut self, delta_ms: u64) {

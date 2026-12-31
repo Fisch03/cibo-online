@@ -8,7 +8,7 @@ use alloc::{boxed::Box, collections::VecDeque, format, string::String};
 #[allow(unused_imports)]
 use micromath::F32Ext;
 use monos_gfx::{
-    input::{Input, Key, KeyState, RawKey},
+    input::{Input, Key, KeyCode, KeyState},
     text::{font, Origin, TextWrap},
     ui::{widgets, Direction, MarginMode, UIFrame},
     Edge, Framebuffer, Position, Rect,
@@ -64,7 +64,7 @@ impl Default for RenderState {
     fn default() -> Self {
         RenderState {
             stream_mode: false,
-            camera: Position::new(0, 0),
+            camera: Position::new(-150, -100),
             chat_log: VecDeque::new(),
             chat_log_ui: UIFrame::new(Direction::BottomToTop),
             coordinate_ui: UIFrame::new_stateless(Direction::RightToLeft),
@@ -151,18 +151,14 @@ impl ClientGameState {
         };
 
         if self.local().world.own_local.borrow().chat_input.is_none() {
-            for input in &input.keyboard {
-                let button_direction = match input.key {
-                    Key::RawKey(RawKey::ArrowUp) | Key::Unicode('w') => Some(MoveDirection::Up),
-                    Key::RawKey(RawKey::ArrowDown) | Key::Unicode('s') => Some(MoveDirection::Down),
-                    Key::RawKey(RawKey::ArrowLeft) | Key::Unicode('a') => Some(MoveDirection::Left),
-                    Key::RawKey(RawKey::ArrowRight) | Key::Unicode('d') => {
-                        Some(MoveDirection::Right)
-                    }
+            for input in &input.keyboard.keys {
+                let button_direction = match input.key.code {
+                    KeyCode::ArrowUp | KeyCode::W => Some(MoveDirection::Up),
+                    KeyCode::ArrowDown | KeyCode::S => Some(MoveDirection::Down),
+                    KeyCode::ArrowLeft | KeyCode::A => Some(MoveDirection::Left),
+                    KeyCode::ArrowRight | KeyCode::D => Some(MoveDirection::Right),
 
-                    Key::RawKey(RawKey::Return) | Key::Unicode('t')
-                        if input.state == KeyState::Down =>
-                    {
+                    KeyCode::Return | KeyCode::T if input.state == KeyState::Down => {
                         self.local().world.own_local.borrow_mut().chat_input = Some(String::new());
                         client_action.typing(true);
                         Some(MoveDirection::None)
@@ -196,12 +192,13 @@ impl ClientGameState {
             {
                 input
                     .keyboard
-                    .retain(|k| k.key != Key::RawKey(RawKey::Return));
+                    .keys
+                    .retain(|k| k.key.code != KeyCode::Return && k.key.code != KeyCode::T);
             }
         } else {
-            for input in input.keyboard.iter() {
-                match input.key {
-                    Key::RawKey(RawKey::Escape) if input.state == KeyState::Down => {
+            for input in input.keyboard.keys.iter() {
+                match input.key.code {
+                    KeyCode::Escape if input.state == KeyState::Down => {
                         self.local().world.own_local.borrow_mut().chat_input = None;
                         client_action.typing(false);
                     }
@@ -439,19 +436,23 @@ impl ClientGameState {
         input: &mut Input,
         send_msg: &mut dyn FnMut(ClientMessage),
     ) {
-        input.keyboard.iter().for_each(|input| match input.key {
-            Key::RawKey(RawKey::Tab) => {
-                self.local_mut().render.player_list_ui = if input.state == KeyState::Down {
-                    Some(UIFrame::new_stateless(Direction::TopToBottom))
-                } else {
-                    None
+        input
+            .keyboard
+            .keys
+            .iter()
+            .for_each(|input| match input.key.code {
+                KeyCode::Tab => {
+                    self.local_mut().render.player_list_ui = if input.state == KeyState::Down {
+                        Some(UIFrame::new_stateless(Direction::TopToBottom))
+                    } else {
+                        None
+                    }
                 }
-            }
-            Key::RawKey(RawKey::F1) if input.state == KeyState::Down => {
-                self.local_mut().render.stream_mode = !self.local().render.stream_mode;
-            }
-            _ => {}
-        });
+                KeyCode::F1 if input.state == KeyState::Down => {
+                    self.local_mut().render.stream_mode = !self.local().render.stream_mode;
+                }
+                _ => {}
+            });
 
         // move camera to follow client
         let mut camera = self.local().render.camera;

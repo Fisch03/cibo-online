@@ -3,7 +3,7 @@ use crate::{assets, widgets::ChatWidget, RenderContext, Renderable};
 use alloc::{collections::VecDeque, format, string::String};
 
 use monos_gfx::{
-    input::{Key, KeyState, RawKey},
+    input::{Key, KeyCode, KeyState},
     text::{font, Font, TextWrap},
     types::*,
     ui::{
@@ -194,57 +194,62 @@ impl<F: Font> UIElement for Textbox<'_, F> {
         state.cursor = state.cursor.min(self.text.len());
 
         //TODO: check for focus
-        while let Some(event) = context.input.keyboard.pop_front() {
+        while let Some(event) = context.input.keyboard.consume() {
             match event.state {
                 KeyState::Up => continue,
                 _ => (),
             }
 
-            match event.key {
-                Key::Unicode(c) => {
-                    if let Some(limit) = self.char_limit {
-                        if self.text.len() >= limit {
-                            continue;
+            if let Some(c) = event.key.as_char() {
+                if let Some(limit) = self.char_limit {
+                    if self.text.len() >= limit {
+                        continue;
+                    }
+                }
+
+                self.text.insert(state.cursor, c);
+                state.cursor += 1;
+            } else {
+                match event.key.code {
+                    KeyCode::ArrowLeft => {
+                        if state.cursor > 0 {
+                            state.cursor -= 1;
+                        }
+                    }
+                    KeyCode::ArrowRight => {
+                        if state.cursor < self.text.len() {
+                            state.cursor += 1;
                         }
                     }
 
-                    self.text.insert(state.cursor, c);
-                    state.cursor += 1;
-                }
+                    KeyCode::Return => {
+                        submitted = true;
+                    }
+                    KeyCode::Backspace => {
+                        if state.cursor > 0 {
+                            self.text.remove(state.cursor - 1);
+                            state.cursor -= 1;
+                        }
+                    }
+                    KeyCode::Delete => {
+                        if state.cursor < self.text.len() {
+                            self.text.remove(state.cursor);
+                        }
+                    }
 
-                Key::RawKey(RawKey::ArrowLeft) => {
-                    if state.cursor > 0 {
-                        state.cursor -= 1;
-                    }
+                    _ => (),
                 }
-                Key::RawKey(RawKey::ArrowRight) => {
-                    if state.cursor < self.text.len() {
-                        state.cursor += 1;
-                    }
-                }
-
-                Key::RawKey(RawKey::Return) => {
-                    submitted = true;
-                }
-                Key::RawKey(RawKey::Backspace) => {
-                    if state.cursor > 0 {
-                        self.text.remove(state.cursor - 1);
-                        state.cursor -= 1;
-                    }
-                }
-                Key::RawKey(RawKey::Delete) => {
-                    if state.cursor < self.text.len() {
-                        self.text.remove(state.cursor);
-                    }
-                }
-
-                _ => (),
             }
         }
 
-        let max_dimensions =
-            Dimension::new(context.placer.max_width(), context.fb.dimensions().height);
-
+        let max_dimensions = Dimension::new(
+            context.placer.max_width(),
+            context
+                .fb
+                .as_ref()
+                .map(|fb| fb.dimensions().height)
+                .unwrap_or(u32::MAX),
+        );
         let lines = Lines::<F>::layout(self.text, self.wrap, max_dimensions);
 
         let line_dimensions = lines.dimensions();
@@ -254,14 +259,16 @@ impl<F: Font> UIElement for Textbox<'_, F> {
 
         let lines_rect = Rect::centered_in(result.rect, line_dimensions);
 
-        lines.draw(context.fb, lines_rect.min, self.text_color);
+        if let Some(fb) = &mut context.fb {
+            lines.draw(fb, lines_rect.min, self.text_color);
 
-        let cursor_pos = lines_rect.min + lines.char_position(state.cursor);
-        let cursor_rect = Rect::new(
-            cursor_pos,
-            Position::new(cursor_pos.x + 1, cursor_pos.y + F::CHAR_HEIGHT as i64),
-        );
-        context.fb.draw_rect(cursor_rect, self.text_color);
+            let cursor_pos = lines_rect.min + lines.char_position(state.cursor);
+            let cursor_rect = Rect::new(
+                cursor_pos,
+                Position::new(cursor_pos.x + 1, cursor_pos.y + F::CHAR_HEIGHT as i64),
+            );
+            fb.draw_rect(cursor_rect, self.text_color);
+        }
 
         context.state_insert(id, state);
 
